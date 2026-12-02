@@ -1,0 +1,4 @@
+alice,$2b$12$FUbbFIJ9a/JihSJhuxOgW.Za6PgwpojqAR3/EJgtIjsXbHdh5aYQa
+jazeel,$2b$12$P8yKs2F9ylEOf3T1fKQUdOYLcswizsRBvnW6yskgC4xbCt0ze30DC
+bob,$2b$12$Xc2W4CxU043fWUkpHCK2VeZBuYTsznDW6nG9SjJfFHUWw5TUhwRaG
+omar,$2b$12$ipP8KYU8ekuKN2A69HiDYuQfMbwCAqPlFWrG8o0X9pWy0vBU4ch52

@@ -1,0 +1,5 @@
+pandas
+bcrypt
+streamlit
+openai
+pytest

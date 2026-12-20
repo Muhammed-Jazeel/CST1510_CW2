@@ -47,3 +47,16 @@ def create_task_table(conn):
         )
     """)
     conn.commit()
+def create_audit_table(conn):
+    """Create the audit_log table: who did what, and when."""
+    cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS audit_log (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            happened_at TEXT NOT NULL,
+            username    TEXT NOT NULL,
+            action      TEXT NOT NULL,
+            details     TEXT
+        )
+    """)
+    

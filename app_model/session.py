@@ -32,3 +32,8 @@ def require_login():
         st.warning("Please log in first: go to the Home page.")
         st.stop()
     st.sidebar.write(f"Logged in as **{st.session_state['username']}**")
+
+def is_admin():
+    """True if the logged-in user has the admin role."""
+    return st.session_state.get("role") == "admin"
+

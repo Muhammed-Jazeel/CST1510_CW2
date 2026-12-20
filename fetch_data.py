@@ -1,5 +1,5 @@
 """
-fetch_data.py - Week 8: get data from an API and save it as DATA/raw.csv.
+fetch_data.py - KEV Compliance Tracker: download CISA's KEV list and save it as DATA/raw.csv.
 
 Run it:  python fetch_data.py
 """
@@ -11,21 +11,26 @@ import requests
 
 # ---- Settings: the only part you change for your own data ----------------
 
-URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
-PARAMS = {"format": "geojson", "minmagnitude": 2.5, "limit": 500}
-RECORDS_KEY = "features"           # the key that holds the list of records (None if the reply is already a list)
+URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+# If CISA blocks the request, this GitHub mirror has the same file:
+# URL = "https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json"
+PARAMS = {}
+HEADERS = {"User-Agent": "CST1510-student-project"}   # some sites refuse requests with no name
+RECORDS_KEY = "vulnerabilities"    # the key that holds the list of records
 
 RENAME = {                         # ugly column name -> short column name
-    "properties_mag": "magnitude",
-    "properties_place": "place",
-    "properties_time": "time",
-    "properties_magType": "mag_type",
-    "properties_sig": "significance",
-    "properties_tsunami": "tsunami",
+    "cveID": "cve_id",
+    "vendorProject": "vendor",
+    "vulnerabilityName": "name",
+    "dateAdded": "date_added",
+    "dueDate": "due_date",
+    "knownRansomwareCampaignUse": "ransomware",
+    "requiredAction": "required_action",
+    "shortDescription": "description",
 }
-KEEP = ["place", "region", "magnitude", "mag_type", "depth_km",
-        "latitude", "longitude", "time", "significance", "tsunami"]   # the columns you want
-MUST_HAVE = ["magnitude", "place"]   # drop any row that is empty in these columns
+KEEP = ["cve_id", "vendor", "product", "name", "date_added", "due_date",
+        "ransomware", "required_action", "description"]   # the columns you want
+MUST_HAVE = ["cve_id", "vendor", "product", "due_date"]   # drop any row that is empty in these
 
 RAW_FILE = Path(__file__).parent / "DATA" / "raw.csv"
 
@@ -33,9 +38,9 @@ RAW_FILE = Path(__file__).parent / "DATA" / "raw.csv"
 # ---- The functions -------------------------------------------------------
 
 def get_data(url, params):
-    """Ask the API for data. Returns the JSON reply, or None if something went wrong."""
+    """Ask for the data. Returns the JSON reply, or None if something went wrong."""
     try:
-        response = requests.get(url, params=params, timeout=15)
+        response = requests.get(url, params=params, headers=HEADERS, timeout=15)
         response.raise_for_status()          # turns 404, 500 ... into an error
         return response.json()
     except requests.RequestException as error:
@@ -46,22 +51,19 @@ def get_data(url, params):
 def make_table(data, records_key):
     """Turn the JSON reply into a pandas table."""
     records = data[records_key] if records_key else data
-    return pd.json_normalize(records, sep="_")      # nested {"a": {"b": 1}} becomes column a_b
+    return pd.json_normalize(records, sep="_")
 
 
 def tidy_data(df):
     """Rename, keep and clean the columns."""
     df = df.rename(columns=RENAME)
 
-    # Extra cleaning for earthquakes:
-    # 1. the time is in milliseconds since 1970 -> turn it into a real date
-    df["time"] = pd.to_datetime(df["time"], unit="ms")
-    # 2. coordinates is a list [longitude, latitude, depth] -> split it into three columns
-    df["longitude"] = df["geometry_coordinates"].str[0]
-    df["latitude"] = df["geometry_coordinates"].str[1]
-    df["depth_km"] = df["geometry_coordinates"].str[2]
-    # 3. place looks like "10 km NNW of Ridgecrest, CA" -> keep the last part as a region to group by
-    df["region"] = df["place"].str.split(", ").str[-1]
+    # Extra cleaning for KEV:
+    # 1. ransomware is "Known" or "Unknown" -> turn it into a simple Yes / No
+    df["ransomware"] = df["ransomware"].map({"Known": "Yes"}).fillna("No")
+    # 2. tidy the text columns (remove extra spaces)
+    for column in ["vendor", "product", "name"]:
+        df[column] = df[column].str.strip()
 
     df = df[KEEP]
     df = df.dropna(subset=MUST_HAVE)

@@ -82,8 +82,9 @@ def update_criticality(conn, asset_id, criticality):
 
 
 def delete_asset(conn, asset_id):
-    """DELETE one asset. Returns how many rows were deleted."""
+    """DELETE one asset and its tasks. Returns how many assets were deleted."""
     cur = conn.cursor()
+    cur.execute("DELETE FROM tasks WHERE asset_id = ?", (asset_id,))
     cur.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
     conn.commit()
     return cur.rowcount

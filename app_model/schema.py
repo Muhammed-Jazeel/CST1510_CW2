@@ -30,4 +30,20 @@ def create_asset_table(conn):
             criticality TEXT NOT NULL DEFAULT 'Medium'
         )
     """)
+def create_task_table(conn):
+    """Create the tasks table: one KEV vulnerability on one asset, with a deadline."""
+    cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS tasks (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            asset_id   INTEGER NOT NULL,
+            cve_id     TEXT NOT NULL,
+            start_date TEXT NOT NULL,
+            due_date   TEXT NOT NULL,
+            status     TEXT NOT NULL DEFAULT 'OPEN',
+            closed_on  TEXT,
+            evidence   TEXT,
+            UNIQUE (asset_id, cve_id)
+        )
+    """)
     conn.commit()

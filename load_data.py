@@ -9,7 +9,8 @@ from pathlib import Path
 from app_model.assets import add_sample_assets
 from app_model.db import connect_database
 from app_model.records import count_records, load_csv
-from app_model.schema import create_asset_table, create_user_table
+from app_model.schema import create_asset_table, create_task_table, create_user_table
+from app_model.tasks import create_tasks
 from app_model.users import migrate_users_file
 
 DATA_FOLDER = Path(__file__).parent / "DATA"
@@ -19,6 +20,7 @@ if __name__ == "__main__":
     conn = connect_database()
     create_user_table(conn)
     create_asset_table(conn)
+    create_task_table(conn)
 
     csv_file = DATA_FOLDER / "raw.csv"
     if csv_file.exists():
@@ -32,4 +34,7 @@ if __name__ == "__main__":
 
     added = add_sample_assets(conn)
     print(f"Added {added} sample asset(s).")
+
+    new_tasks = create_tasks(conn)
+    print(f"Created {new_tasks} remediation task(s).")
     conn.close()

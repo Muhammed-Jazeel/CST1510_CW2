@@ -1,59 +1,72 @@
 """
-pages/2_Dashboard.py - Week 11: numbers and charts about the data.
-
-Question: which region has the highest average magnitude?
+pages/1_Dashboard.py - KEV Compliance Tracker: are we fixing exploited vulnerabilities on time?
 """
 
+import pandas as pd
 import streamlit as st
 
+from app_model.assets import get_all_assets
+from app_model.compliance import ComplianceTracker
 from app_model.db import connect_database
-from app_model.records import get_all_records
+from app_model.schema import create_asset_table, create_task_table
 from app_model.session import require_login
+from app_model.tasks import get_tasks
 
 st.set_page_config(page_title="Dashboard", layout="wide")
 require_login()
 
-st.title("Dashboard")
+st.title("KEV Compliance Dashboard")
+st.caption("Are we fixing the vulnerabilities attackers are using, before the deadline?")
+
 conn = connect_database()
-df = get_all_records(conn)
+create_asset_table(conn)
+create_task_table(conn)
+tasks = get_tasks(conn)
+assets = get_all_assets(conn)
 conn.close()
 
-if df.empty:
-    st.info("The database is empty. Run `python load_data.py` in the terminal first.")
+if not tasks:
+    st.info("No tasks yet. Add assets on the Assets page, then scan on the Remediation page.")
     st.stop()
 
-# choose what to look at
-text_columns = list(df.select_dtypes(exclude="number").columns)
-number_columns = [c for c in df.select_dtypes("number").columns if c != "row_id"]
+tracker = ComplianceTracker(tasks)
+counts = tracker.counts()
+compliance = tracker.compliance_percent()
+overdue = tracker.overdue_tasks()
 
-category = st.sidebar.selectbox("Group by (text column)", text_columns)
-value = st.sidebar.selectbox("Measure (number column)", number_columns)
+# ---- headline numbers
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Compliance", f"{compliance}%")
+c2.metric("Overdue tasks", len(overdue))
+c3.metric("Open tasks", counts.get("OPEN", 0) + counts.get("IN PROGRESS", 0))
+c4.metric("Assets tracked", len(assets))
+st.progress(compliance / 100)
 
-# filter
-choices = sorted(df[category].dropna().unique())
-chosen = st.sidebar.multiselect(f"Show these {category} values", choices, default=choices)
-df = df[df[category].isin(chosen)].dropna(subset=[value])
+if overdue:
+    st.error(f"{len(overdue)} task(s) are past their deadline.")
+else:
+    st.success("No overdue tasks. The company is on track.")
 
-if df.empty:
-    st.warning("No rows match these filters.")
-    st.stop()
-
-# headline numbers
-c1, c2, c3 = st.columns(3)
-c1.metric("Rows", len(df))
-c2.metric(f"Average {value}", round(df[value].mean(), 2))
-c3.metric(f"Highest {value}", df[value].max())
-
-# exercise: answer the question at the top
-top = df.groupby(category)[value].mean().idxmax()
-st.metric(f"{category} with the highest average {value}", top)
-
-# charts
+# ---- charts
 left, right = st.columns(2)
-left.subheader(f"Rows per {category}")
-left.bar_chart(df[category].value_counts())
-right.subheader(f"Average {value} per {category}")
-right.bar_chart(df.groupby(category)[value].mean())
+left.subheader("Tasks by status")
+left.bar_chart(pd.Series(counts))
+right.subheader("Overdue tasks per asset")
+if overdue:
+    right.bar_chart(tracker.overdue_by_asset())
+else:
+    right.write("Nothing overdue.")
 
-st.subheader(f"Every row: {value}")
-st.line_chart(df[value].reset_index(drop=True))
+# ---- lists
+st.subheader("Due in the next 7 days")
+soon = tracker.due_soon(7)
+if soon:
+    st.dataframe(pd.DataFrame([task.to_row() for task in soon]), hide_index=True)
+else:
+    st.caption("Nothing is due in the next 7 days.")
+
+st.subheader("Most overdue")
+if overdue:
+    st.dataframe(pd.DataFrame([task.to_row() for task in overdue[:10]]), hide_index=True)
+else:
+    st.caption("Nothing is overdue.")
